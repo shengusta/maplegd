@@ -975,6 +975,7 @@ func _add_windows() -> void:
 		return (
 			hud.status_bar.is_capturing_keys() or hud.is_npc_dialog_open() or hud.is_trade_window_open()
 			or hud.is_modal_open() or dev_tools != null and dev_tools.is_open()
+			or cash_shop_client != null and cash_shop_client.is_open()
 		)
 	hud.key_router.item_handler = hud.item_window.use_item_id
 	hud.key_router.action_handler = _on_action_key
