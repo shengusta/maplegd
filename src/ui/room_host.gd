@@ -148,6 +148,10 @@ func place_cash_shop() -> void:
 	_cash_shop_view.position = (
 		((_root.size - CashShopStage.STAGE_SIZE * stage_scale) / 2.0).floor() + CashShopStage.STAGE_OFFSET * stage_scale
 	)
+	# On short screens, crop the decorative top rather than the bottom controls.
+	var bottom_aligned_y: float = _root.size.y - CashShopStage.STAGE_SIZE.y * stage_scale.y
+	if bottom_aligned_y < 0.0:
+		_cash_shop_view.position.y = floorf(bottom_aligned_y)
 
 
 ## The Cash Shop stage's scale within the HUD: what fits the 1366x768 stage to the window, over the HUD's own scale
