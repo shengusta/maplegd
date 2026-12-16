@@ -1566,10 +1566,25 @@ func _show_pager(layout: UiLayoutData, context: Control) -> void:
 	var pages: int = get_page_count()
 	var x: float = 0.0
 	var parts: Array[UiText] = []
-	for index: int in pages:
+	# Keep the pager bounded even for a large local catalog.
+	var first: int = clampi(page - 3, 0, maxi(pages - 7, 0))
+	var last: int = mini(first + 6, pages - 1)
+	var labels: Array[String] = []
+	if first > 0:
+		labels.append("1")
+		if first > 1:
+			labels.append("...")
+	for index: int in range(first, last + 1):
+		labels.append(str(index + 1))
+	if last < pages - 1:
+		if last < pages - 2:
+			labels.append("...")
+		labels.append(str(pages))
+	for index: int in labels.size():
 		if index > 0:
 			parts.append(_make_line(PAGE_SEPARATOR, false, Color.WHITE, PAGER_SIZE))
-		parts.append(_make_line(str(index + 1), index == page, Color.WHITE, PAGER_SIZE))
+		var label: String = labels[index]
+		parts.append(_make_line(label, label == str(page + 1), Color.WHITE, PAGER_SIZE))
 	var total: float = 0.0
 	for part: UiText in parts:
 		total += _width(part.font, part.text, PAGER_SIZE)
@@ -1662,16 +1677,14 @@ func _gui_input(event: InputEvent) -> void:
 		index += 1
 	# A page number.
 	var pager: Control = context.get_node(^"Pager")
-	var number: int = 0
 	for child: Node in pager.get_children():
 		var part: UiText = child
-		if part.text == PAGE_SEPARATOR:
+		if not part.text.is_valid_int():
 			continue
 		if Rect2(pager.position + part.position, part.size).has_point(at):
-			page = number
+			page = clampi(int(part.text) - 1, 0, get_page_count() - 1)
 			refresh()
 			return
-		number += 1
 
 
 ## A click at [param at] on the Item Inventory's Cash / Deco tabs: it opens that tab, with the tab sound for a
