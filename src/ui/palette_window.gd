@@ -145,6 +145,8 @@ func show_change(item_id: int, look: Array, old_dye: Dictionary, new_dye: Dictio
 		if avatar != null:
 			avatar.wear(wearing(look, item_id, dye))
 			avatar.show_action(avatar.stand_action, true)
+			# The item's own effect is dyed with it, so the before and after have to show it.
+			ItemEffectLayer.build_beside(avatar)
 
 
 ## [param look] with [param item_id] in its slot, dyed [param dye]. A cash weapon and the weapon under it are both in

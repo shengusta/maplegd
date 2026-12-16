@@ -281,8 +281,9 @@ func test_a_palette_colors_the_items_own_effect() -> void:
 	_act(plain, &"stand1")
 	var plain_layer: ItemEffectLayer = _layer_of(plain, TANIA_CLOAK)
 	assert_eq(layer.animation.frames.size(), plain_layer.animation.frames.size(), "the same frames")
-	var dyed_pixels: Array = _opaque_colors(layer.animation.frames[0].texture)
-	var plain_pixels: Array = _opaque_colors(plain_layer.animation.frames[0].texture)
+	# The layer plays the art itself and recolors the frame it draws, so the dye shows in the drawn texture.
+	var dyed_pixels: Array = _opaque_colors(layer.call(&"_get_frame_texture", layer.animation.frames[0]))
+	var plain_pixels: Array = _opaque_colors(plain_layer.call(&"_get_frame_texture", plain_layer.animation.frames[0]))
 	assert_gt(plain_pixels.size(), 100, "the undyed wing has pixels to compare")
 	assert_eq(dyed_pixels.size(), plain_pixels.size(), "the dye keeps every pixel it had")
 	assert_ne(dyed_pixels, plain_pixels, "and draws them in another color")
@@ -290,9 +291,9 @@ func test_a_palette_colors_the_items_own_effect() -> void:
 	# art itself rather than a copy would have reached these pixels too, and the comparison above would pass by
 	# matching rather than by differing.
 	assert_eq(
-		plain_layer.animation,
+		layer.animation,
 		ItemEffects.get_animation(Assets.item_effects(), TANIA_CLOAK, &"stand1", EffectOptions.ALL_ON),
-		"the undyed layer plays the art itself",
+		"a dyed layer plays the art itself, recolored only as it draws",
 	)
 
 

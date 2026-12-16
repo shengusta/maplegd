@@ -1,6 +1,7 @@
 ## ItemData helpers on real CW items: tabs (Decoration for cash equips),
 ## stack sizes, prices and sell prices, rechargeables, chairs, potions,
-## pet potions, morph items, sellable / one-of-a-kind, return scrolls.
+## pet potions, morph items, sellable / one-of-a-kind, return scrolls,
+## inventory icons.
 extends "res://test/fixtures/cw_test.gd"
 
 const RED_POTION: int = 2000000
@@ -13,6 +14,8 @@ const SHELLPIECE: int = 4000000
 const SNAIL_SHELL: int = 2210000
 const HAIR_COUPON: int = 5150000
 const CASH_HAT: int = 1007002
+## A cash weapon the client draws from a raw icon alone: its data carries no "icon" of its own.
+const GUITAR: int = 1702060
 const HENESYS: int = 10001000
 const HUNTING_GROUND: int = 10001010
 const LITH_HARBOR: int = 10000000
@@ -165,3 +168,11 @@ func test_inventory_icon_without_frames_returns_null() -> void:
 	item.icon = SpriteAnimationData.new()
 	item.icon_raw = SpriteAnimationData.new()
 	assert_null(item.get_inventory_icon())
+
+
+func test_inventory_icon_stands_in_for_a_cash_weapon() -> void:
+	var guitar: ItemData = Assets.item(GUITAR)
+	assert_null(guitar.icon, "a cash weapon carries no icon of its own")
+	assert_eq(guitar.get_inventory_icon(), guitar.icon_raw.frames[0], "so the inventory takes its raw one")
+	var potion: ItemData = Assets.item(RED_POTION)
+	assert_eq(potion.get_inventory_icon(), potion.icon.frames[0], "an item with both keeps its own")

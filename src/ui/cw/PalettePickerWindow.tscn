@@ -201,8 +201,10 @@ mouse_filter = 2
 texture = SubResource("AtlasTexture_23")
 expand_mode = 1
 
-[node name="Avatar" type="Node2D" parent="Preview" unique_id=472854188]
+[node name="Figure" type="Node2D" parent="Preview" unique_id=1161753181]
 position = Vector2(200, 288)
+
+[node name="Avatar" type="Node2D" parent="Preview/Figure" unique_id=998253403]
 script = ExtResource("3_00171")
 
 [node name="Backgrnd" type="TextureRect" parent="." unique_id=1075594667]

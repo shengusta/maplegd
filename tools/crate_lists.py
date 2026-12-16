@@ -10,7 +10,10 @@ Items are given by id: MeowDB's crate simulator renders each piece's own icon, s
 (meowdb.com/msclassic/fashion-crate-sim, read 2026-12-05), and this script only checks each id and name against
 the client's String/Eqp.img. The rates are the ones Nexon published, which that page cites:
 nexon.com/maplestory/general-post/46331 (Mystery Fashion Crate), 45538 (Founder's), 45659 (Aurora),
-46524 (Halloween) and 48411 (Black Friday).
+46524 (Halloween), 48411 (Black Friday) and 49178 (Holiday).
+
+The Holiday crate's ids were resolved by name against the client instead, and every piece Nexon calls
+dyeable carries `colorvar 1` while its two rings do not, which is the list agreeing with itself.
 
 Run from tools/: python crate_lists.py ../decomp/bin/2026-11-24
 """
@@ -382,6 +385,58 @@ CRATES: dict[int, list[tuple[str, str]]] = {
 1067197|Rabbit Bottom|3
 1047272|Rabbit Top|3
 1077090|Red Ribbon Shoes|3"""),
+    ],
+    5222004: [
+        ('', """1107033|Christmas Cape|1
+1087051|Neon Amulet|1
+1702196|Rudolph Stick|1
+1702197|Santa Buddy|1
+1702008|Santa Sack|1
+1037008|Snow Earrings|1
+1107079|Snowman Cape|1
+1112277|Snowy Christmas Chat Ring|1
+1112161|Snowy Christmas Label Ring|1
+1017111|Star Face Painting|1
+1702119|White Seal Pillow|1
+1057179|Santa Girl Overall|1.5
+1057397|Christmas Casual Outfit|2
+1007520|Maplemas Light Hairband|2
+1057054|Mrs. Claus Costume|2
+1007428|Raccoon Earmuffs|2
+1017007|Santa Beard|2
+1077063|Santa Boy Boots|2
+1007158|Santa Boy Hat|2
+1057106|Santa Boy Overall|2
+1077083|Santa Girl Boots|2
+1007195|Santa Girl Hat|2
+1087007|Santa Gloves|2
+1007034|Santa Hat|2
+1057294|Snowman Costume|2
+1087034|Snowman Gloves|2
+1007326|Snowman Mask|2
+1077033|Black Santa Boots|2.5
+1067143|Brown Bubble Jeans|2.5
+1047031|Christmas Padded Jacket|2.5
+1077146|Fluffy Slippers|2.5
+1047170|Orange Snowflake Sweater|2.5
+1067165|Plaid Roll-Up Jeans|2.5
+1047141|Preppy Red and White|2.5
+1067024|Red Checkered Pants|2.5
+1047030|Red Double Coat|2.5
+1007075|Red Festive Gumball|2.5
+1047216|Red Plaid Duffle Coat|2.5
+1077038|Red Santa Boots|2.5
+1047033|Red Sweater|2.5
+1067144|Red and Black Warm-ups|2.5
+1007078|Reindeer Hat|2.5
+1057021|Reindeer Suit|2.5
+1007769|Rudi's Hat|2.5
+1057442|Rudi's Outfit|2.5
+1077127|Rudolph Slippers|2.5
+1047032|Snowman Padded Jacket|2.5
+1067187|Two-Tone White Jeans|2.5
+1067025|White Checkered Pants|2.5
+1007076|White Festive Gumball|2.5"""),
     ],
     5222100: [
         ('', """1702048|Soft Chocolate Fondue Scepter|1.5

@@ -187,8 +187,7 @@ func wear(look: Array) -> void:
 		var part: AvatarPartData = resolve_part(entry[0], int(entry[1]), mixes)
 		if part != null:
 			worn_parts.append(part)
-	dyes = get_look_dyes(look)
-	effect_dyes = get_look_effect_dyes(look)
+	set_dyes(look)
 	set_parts(worn_parts, Assets.avatar_layers())
 
 
@@ -223,6 +222,14 @@ static func resolve_part(category: String, id: int, found_mixes: Dictionary) -> 
 	if part != null and mix != null:
 		found_mixes[part.id] = [mix, ColorMix.get_ratio(id)]
 	return part
+
+
+## Takes the dyes [param look] carries: its parts' and its effects'. [method wear] does this itself; a caller that
+## composes the parts on its own ([PlayerLook.dress]) calls it, so the two can't drift apart and leave an effect
+## drawn in the color it was made in.
+func set_dyes(look: Array) -> void:
+	dyes = get_look_dyes(look)
+	effect_dyes = get_look_effect_dyes(look)
 
 
 ## The dyes [param look]'s entries carry (a third element: [Dye]'s dictionary), by item id.

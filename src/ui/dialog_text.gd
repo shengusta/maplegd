@@ -265,9 +265,10 @@ static func _substitute(token: String, context: Dictionary) -> Variant:
 			# A quest's mob count: "#a<quest id × 10 + entry>" → "count / need". The entry is counted from 1, and an
 			# entry of 0 names none, so it shows nothing.
 			var progress: Callable = context.get("quest_progress", Callable())
-			@warning_ignore("integer_division")
 			if id % 10 == 0 or not progress.is_valid():
 				return null
+			# The id holds both numbers, so the division is meant to drop the entry it carries.
+			@warning_ignore("integer_division")
 			return progress.call(id / 10, id % 10 - 1)
 		"y":
 			# A quest's name, and a lone "." for an id no quest has.

@@ -241,21 +241,7 @@ func show_item_effects() -> void:
 	for layer: ItemEffectLayer in _item_effect_layers:
 		layer.queue_free()
 	_item_effect_layers.clear()
-	var effects: SpriteAnimationSetData = Assets.item_effects()
-	if effects == null or avatar == null:
-		return
-	for item_id: int in avatar.get_item_effect_ids():
-		if ItemEffects.get_state(effects, item_id, avatar.action).is_empty():
-			continue
-		var layer := ItemEffectLayer.new()
-		layer.name = StringName("ItemEffect%d" % item_id)
-		layer.item_id = item_id
-		layer.effects = effects
-		layer.avatar = avatar
-		layer.place_by_z = func(relative: int) -> void:
-			_place_item_effect(layer, relative)
-		add_child(layer)
-		_item_effect_layers.append(layer)
+	_item_effect_layers = ItemEffectLayer.build_for(avatar, self, _place_item_effect)
 
 
 ## Puts item effect [param layer] among the character's layers for its state's [param relative] z: behind the

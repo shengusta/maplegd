@@ -62,12 +62,12 @@ func set_pieces(layout: UiLayoutData, path: String) -> void:
 	pieces = path
 	_enabled = layout.get_set("%s/%s" % [path, ENABLED])
 	_disabled = layout.get_set("%s/%s" % [path, DISABLED])
-	var base: SpriteData = _enabled.get("base")
-	if base != null:
+	var thickness: float = _get_thickness()
+	if thickness > 0.0:
 		if horizontal:
-			size.y = base.texture.get_height()
+			size.y = thickness
 		else:
-			size.x = base.texture.get_width()
+			size.x = thickness
 	queue_repaint()
 
 
@@ -76,13 +76,36 @@ func _along(texture: Texture2D) -> float:
 	return texture.get_width() if horizontal else texture.get_height()
 
 
+## [param texture]'s measure across the bar.
+func _across(texture: Texture2D) -> float:
+	return texture.get_height() if horizontal else texture.get_width()
+
+
 func _length() -> float:
 	return size.x if horizontal else size.y
 
 
-## The point [param at] px along the bar.
-func _at(at: float) -> Vector2:
-	return Vector2(at, 0.0) if horizontal else Vector2(0.0, at)
+## How thick the bar is: its widest piece across. The sets whose pieces are all of one thickness (Basic's VScr and
+## HScr) come out as that one; the palette picker's is a 1-px base under a 14-px thumb between 18-px arrows, so the
+## bar is as thick as the arrows and the rest is centered on it.
+func _get_thickness() -> float:
+	var thickness: float = 0.0
+	for piece: Variant in _enabled.values():
+		var sprite: SpriteData = piece
+		if sprite != null and sprite.texture != null:
+			thickness = maxf(thickness, _across(sprite.texture))
+	return thickness
+
+
+## The point [param at] px along the bar, for a piece [param across] px thick: pieces thinner than the bar are
+## centered across it.
+func _at(at: float, across: float = 0.0) -> Vector2:
+	var offset: float = floorf(maxf(_across_size() - across, 0.0) * 0.5)
+	return Vector2(at, offset) if horizontal else Vector2(offset, at)
+
+
+func _across_size() -> float:
+	return size.y if horizontal else size.x
 
 
 ## Shows [param new_total] rows, [param new_page] at a time, from [param new_first].
@@ -116,22 +139,27 @@ func _repaint() -> void:
 	while y < bottom:
 		var length: float = minf(_along(base), bottom - y)
 		var piece := Vector2(length, base.get_height()) if horizontal else Vector2(base.get_width(), length)
-		UiNodeCanvas.region(_canvas, base, Rect2(_at(y), piece), Rect2(Vector2.ZERO, piece))
+		UiNodeCanvas.region(_canvas, base, Rect2(_at(y, _across(base)), piece), Rect2(Vector2.ZERO, piece))
 		y += length
-	UiNodeCanvas.texture(_canvas, prev, Vector2.ZERO)
-	UiNodeCanvas.texture(_canvas, next, _at(bottom))
+	UiNodeCanvas.texture(_canvas, prev, _at(0.0, _across(prev)))
+	UiNodeCanvas.texture(_canvas, next, _at(bottom, _across(next)))
 	if is_scrollable():
 		var thumb: Texture2D = _get_texture(look, "thumb")
 		if thumb != null:
-			UiNodeCanvas.texture(_canvas, thumb, _at(_get_thumb_top(thumb)))
+			UiNodeCanvas.texture(_canvas, thumb, _at(_get_thumb_top(thumb), _across(thumb)))
 
 
-## Piece [param piece] in its current state ("prev0", "thumb2" …; the disabled set has stateless pieces).
+## Piece [param piece] in its current state ("prev0", "thumb2" …; the disabled set has stateless pieces). A set
+## that doesn't draw the state falls back to its normal piece rather than nothing: Basic's bars have all three,
+## the palette picker's only 0 and 1, and a missing mouse-over piece used to take the thumb or an arrow off the
+## screen for as long as the pointer was on it.
 func _get_texture(look: Dictionary, piece: String) -> Texture2D:
 	var sprite: SpriteData = look.get(piece)
 	if sprite == null:
 		var state: int = 1 if _held == piece else (2 if _hovered == piece else 0)
 		sprite = look.get("%s%d" % [piece, state])
+		if sprite == null:
+			sprite = look.get("%s0" % piece)
 	return sprite.texture if sprite != null else null
 
 

@@ -7,6 +7,8 @@ extends "res://test/fixtures/cw_test.gd"
 
 const UiHelpers: GDScript = preload("res://test/ui/ui_helpers.gd")
 const UiFixtures: GDScript = preload("res://test/ui/ui_fixtures.gd")
+## The Tania Cloak, whose wings are an Effect/ItemEff effect.
+const TANIA_CLOAK: int = 1107063
 
 var _character: Dictionary
 
@@ -451,3 +453,136 @@ func test_cash_shop_item_inventory_tabs_take_a_click() -> void:
 		stage.get_viewport().push_input(click)
 		await wait_process_frames(1)
 		assert_eq(stage.inventory_tab, index, "the click opens tab %d" % index)
+
+
+## The palette picker's sliders are as thick as their arrows, not as the 1-px strip they tile for a track, so the
+## whole row takes a click; the thumb and the track are centered across that thickness.
+func test_the_palette_sliders_take_a_click_across_their_whole_height() -> void:
+	var window: PalettePickerWindow = PalettePickerWindow.create()
+	await UiFixtures.show(self, window)
+	await wait_process_frames(1)
+	var slider: UiScrollBar = window.get_node(^"Tone")
+	assert_eq(slider.size, Vector2(302, 18), "as thick as the arrows")
+	assert_true(slider.is_scrollable(), "the tone slider has somewhere to go")
+	var before: int = slider.first
+	# Halfway down the row, which the 1-px-tall bar never reached.
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = Vector2(200, 9)
+	slider.call(&"_gui_input", click)
+	await wait_process_frames(1)
+	assert_gt(slider.first, before, "a click on the track moves it")
+
+
+## The picker's preview shows the item's own effect, which is the whole point for the Weapon Effect Prism, and
+## colors it with the dye being dragged. The zoom magnifies both axes: the avatar's own scale is its facing, so
+## the magnification rides on the figure the effects sit beside.
+func test_the_palette_preview_shows_the_items_effect() -> void:
+	var window: PalettePickerWindow = PalettePickerWindow.create()
+	await UiFixtures.show(self, window)
+	window.open(
+		Palettes.COLORING_PRISM,
+		TANIA_CLOAK,
+		{ },
+		[["", 2000], ["", 12000], ["Face", 20000], ["Hair", 30000], ["Cape", TANIA_CLOAK]],
+	)
+	await wait_process_frames(2)
+	var figure: Node2D = window.get_node(^"Preview/Figure")
+	var layer: ItemEffectLayer = figure.get_node_or_null(NodePath("ItemEffect%d" % TANIA_CLOAK))
+	assert_not_null(layer, "the cape's wings are previewed")
+	assert_eq(figure.scale, Vector2.ONE, "100 %% to start")
+	var plain: Array = _opaque_colors(layer.call(&"_get_frame_texture", layer.animation.frames[0]))
+	window.set(&"dye", { "range": 0, "tone": 120, "chroma": 150, "brightness": 150 })
+	window.call(&"_refresh_preview")
+	await wait_process_frames(2)
+	assert_eq(figure.get_node_or_null(NodePath("ItemEffect%d" % TANIA_CLOAK)), layer, "the same layer plays on")
+	assert_ne(
+		_opaque_colors(layer.call(&"_get_frame_texture", layer.animation.frames[0])),
+		plain,
+		"and takes the dye being dragged",
+	)
+	window.set(&"_zoom", 1)
+	window.call(&"_refresh_preview")
+	await wait_process_frames(1)
+	assert_eq(figure.scale, Vector2(2, 2), "200 %% magnifies both axes")
+
+
+## The opaque pixels of [param texture], in order.
+func _opaque_colors(texture: Texture2D) -> Array:
+	var colors: Array = []
+	var image: Image = texture.get_image()
+	for y: int in image.get_height():
+		for x: int in image.get_width():
+			var pixel: Color = image.get_pixel(x, y)
+			if pixel.a8 > 0:
+				colors.append(pixel)
+	return colors
+
+
+## A scroll bar whose set has no mouse-over piece keeps its normal one: the palette picker's bars are drawn in
+## states 0 and 1 only, and the pointer used to take the thumb and the arrows off the screen.
+func test_a_hovered_palette_slider_keeps_its_pieces() -> void:
+	var window: PalettePickerWindow = PalettePickerWindow.create()
+	await UiFixtures.show(self, window)
+	await wait_process_frames(1)
+	var slider: UiScrollBar = window.get_node(^"Tone")
+	for piece: String in ["thumb", "prev", "next"]:
+		var normal: Texture2D = slider.call(&"_get_texture", slider.get(&"_enabled"), piece)
+		assert_not_null(normal, "%s is drawn" % piece)
+		slider.set(&"_hovered", piece)
+		assert_eq(slider.call(&"_get_texture", slider.get(&"_enabled"), piece), normal, "%s survives a hover" % piece)
+		slider.set(&"_hovered", "")
+
+
+## The color range list hangs out of its combo and over the buttons, which are built after it, so the combo draws
+## last while the list is open and goes back afterwards.
+func test_the_color_range_list_draws_over_the_buttons() -> void:
+	var window: PalettePickerWindow = PalettePickerWindow.create()
+	await UiFixtures.show(self, window)
+	await wait_process_frames(1)
+	var combo: Control = window.get_node(^"ColorRange")
+	var confirm: Control = window.get_node(^"Confirm")
+	assert_lt(combo.get_index(), confirm.get_index(), "the buttons are built after it")
+	window.call(&"_open_range_list")
+	await wait_process_frames(1)
+	assert_not_null(combo.get_node_or_null(^"List"), "the list is open")
+	assert_gt(combo.get_index(), confirm.get_index(), "and the combo draws last")
+	window.call(&"_close_range_list")
+	await wait_process_frames(1)
+	assert_null(combo.get_node_or_null(^"List"), "the list is gone")
+	assert_lt(combo.get_index(), confirm.get_index(), "and the combo is back where it was")
+
+
+## The windows that show what a palette did stand the character before and after, so the item's own effect belongs
+## in both: the Tania Cloak's wings are most of what its dye changes.
+func test_the_palette_result_and_confirm_windows_show_the_items_effect() -> void:
+	var look: Array = [["", 2000], ["", 12000], ["Face", 20000], ["Hair", 30000], ["Cape", TANIA_CLOAK]]
+	var dyed: Dictionary = { "range": 0, "tone": 120, "chroma": 150, "brightness": 150 }
+	var result: PaletteWindow = PaletteWindow.create(false)
+	await UiFixtures.show(self, result)
+	result.show_change(TANIA_CLOAK, look, { }, dyed)
+	await wait_process_frames(2)
+	for side: String in ["Before", "After"]:
+		var avatar: Avatar = result.get_node(NodePath(side + "Avatar"))
+		var layer: ItemEffectLayer = _effect_layer(result, avatar)
+		assert_not_null(layer, "the %s side's wings are shown" % side.to_lower())
+		assert_eq(layer.origin, avatar.position, "where that side's character stands")
+	var confirm: PaletteConfirmWindow = PaletteConfirmWindow.create()
+	await UiFixtures.show(self, confirm)
+	confirm.show_change(TANIA_CLOAK, look, { }, dyed, "Using a Palette Pro")
+	await wait_process_frames(2)
+	for side: String in PaletteConfirmWindow.SIDES:
+		var panel: Control = confirm.get_node(NodePath(side))
+		var avatar: Avatar = panel.get_node(^"Avatar")
+		var layer: ItemEffectLayer = _effect_layer(panel, avatar)
+		assert_not_null(layer, "the %s panel's wings are shown" % side.to_lower())
+		assert_eq(layer.origin, avatar.position, "where its character stands")
+
+
+## The effect layer [param parent] holds for [param avatar]; two characters side by side each have their own.
+func _effect_layer(parent: Node, avatar: Avatar) -> ItemEffectLayer:
+	for child: Node in parent.get_children():
+		if child is ItemEffectLayer and (child as ItemEffectLayer).avatar == avatar:
+			return child
+	return null

@@ -139,7 +139,7 @@ static func get_scroll_target(item: ItemData, map_id: int, map_info: MapInfoData
 		return [0, "map"]
 	var continent: int = get_continent(map_id)
 	var same_continent: bool = continent >= 0 and continent == get_continent(move_to)
-	if ((not same_continent and int(item.info.get("ignoreContinent", 0)) == 0) or not Assets.has_map(move_to)):
+	if (not same_continent and int(item.info.get("ignoreContinent", 0)) == 0) or not Assets.has_map(move_to):
 		return [0, "place"]
 	return [move_to, ""]
 

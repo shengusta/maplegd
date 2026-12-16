@@ -370,8 +370,8 @@ func test_crate_lists_and_picks() -> void:
 	var lists: Dictionary = ServerCashShop.get_crate_lists()
 	assert_eq(
 		lists.keys(),
-		[5222000, 5222001, 5222002, 5222003, 5222100],
-		"the plain, Founder's, Halloween, Black Friday and Aurora crates",
+		[5222000, 5222001, 5222002, 5222003, 5222004, 5222100],
+		"the plain, Founder's, Halloween, Black Friday, Holiday and Aurora crates",
 	)
 	assert_eq((lists[CRATE]["male"] as Array).size(), 50)
 	assert_true(Crates.is_crate(CRATE))

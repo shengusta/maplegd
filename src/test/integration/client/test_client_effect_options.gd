@@ -7,6 +7,8 @@
 extends "res://test/fixtures/cw_test.gd"
 
 const PeopleFixture := preload("res://test/integration/client/people_helpers.gd")
+## The Tania Cloak, whose wings are its own Effect/ItemEff effect.
+const TANIA_CLOAK: int = 1107063
 const HudHelpers := preload("res://test/integration/client/hud_helpers.gd")
 
 var client: PeopleFixture
@@ -229,3 +231,30 @@ func test_other_characters_flags_come_with_their_look_and_the_broadcast() -> voi
 	client.step(3)
 	assert_eq(remote.avatar.effect_options, EffectOptions.ALL_ON)
 	assert_false(remote.look.any(EffectOptions.is_look_entry))
+
+
+## A palette's dye reaches the worn item's own effect: the look carries the effect's dye beside the item's, the
+## character takes both, and its effect layer draws in the effect's. The character dresses itself rather than
+## going through Avatar.wear, which is where the effect's dye used to be dropped.
+func test_a_dyed_item_dyes_its_effect_on_the_worn_character() -> void:
+	await client.start("Dyer", ServerHarness.HENESYS)
+	client.step(5)
+	var session: ClientSession = client.own_session()
+	var slot: int = -EquipSlots.get_slot(TANIA_CLOAK)
+	var dye: Dictionary = { "range": 0, "tone": 238, "chroma": 80, "brightness": 48, Dye.FLAGS_KEY: Dye.FLAG_ITEM }
+	var effect: Dictionary = dye.duplicate()
+	effect[Dye.FLAGS_KEY] = Dye.FLAG_ITEM_EFFECT
+	var worn: Array = [TANIA_CLOAK, 1, { Dye.DATA_KEY: dye, Dye.EFFECT_KEY: effect }]
+	session.character.inventory.tabs[ItemData.Tab.DECO][slot] = worn
+	session.send_to_client(InventoryPackets.inventory_operation(ItemData.Tab.DECO, { slot: worn }, true))
+	client.step(5)
+	await wait_process_frames(2)
+	var player: Player = client.field.player
+	assert_eq(player.avatar.dyes.get(TANIA_CLOAK), dye, "the cape takes its own dye")
+	assert_eq(player.avatar.effect_dyes.get(TANIA_CLOAK), effect, "and its effect takes the effect's")
+	var layer: ItemEffectLayer = null
+	for child: Node in player.get_children():
+		if child is ItemEffectLayer and (child as ItemEffectLayer).item_id == TANIA_CLOAK:
+			layer = child
+	assert_not_null(layer, "the wings are drawn")
+	assert_eq(layer.get(&"_dye"), effect, "in the effect's color")

@@ -127,6 +127,8 @@ func show_change(on_item_id: int, look: Array, old_dye: Dictionary, new_dye: Dic
 		if avatar != null:
 			avatar.wear(PaletteWindow.wearing(look, on_item_id, dye))
 			avatar.show_action(avatar.stand_action, true)
+			# The item's own effect is dyed with it, so the before and after have to show it.
+			ItemEffectLayer.build_beside(avatar)
 
 
 ## Puts [param text] in [param text_name], centered in the box it was built with.
