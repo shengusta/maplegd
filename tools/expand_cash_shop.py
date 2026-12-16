@@ -76,7 +76,7 @@ def main():
         if not name or not name[1].strip():
             skipped['unnamed'] += 1
             continue
-        if not re.search(r'(?m)^icon\s*=\s*SubResource\(', resource) or not f.with_suffix('.png').is_file():
+        if not re.search(r'(?m)^icon(?:_raw)?\s*=\s*SubResource\(', resource) or not f.with_suffix('.png').is_file():
             skipped['missing icon/texture'] += 1
             continue
         if item_id not in avatar_ids:
