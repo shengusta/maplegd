@@ -16,8 +16,7 @@ extends Node
 ## project's own, whose art the players see. A server that wants its own name and art registers an
 ## application, uploads the art (importer/export_discord_assets.gd) and names its id as `[discord] app_id=` in
 ## client.cfg, which wins over this; an empty value there turns presence off for that client.
-## source default: 1563494125100339200
-const DEFAULT_APP_ID: String = "1582960441502736487"
+const DEFAULT_APP_ID: String = "1563494125100339200"
 ## The player's choice: the Options Social tab's "Discord" check ([constant GameOptions.DISCORD_PRESENCE]), off by
 ## default (a clone addition); a change turns presence on or off at once. Off until the options are loaded.
 const OPTION_KEY: StringName = GameOptions.DISCORD_PRESENCE
