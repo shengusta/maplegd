@@ -196,7 +196,8 @@ var get_tag_style: Callable = func() -> int:
 	return 0
 var get_balloon_style: Callable = func() -> int:
 	return 0
-## The tried items in order: {"item_id", "sn"} (sn 0 for a locker / inventory item).
+## The tried items in order: {"item_id", "sn"} (sn 0 for a locker / inventory item or crate reward).
+## A crate reward also has "preview_only": true, so it affects the look but not the try-on row.
 var tried: Array[Dictionary] = []
 var try_page: int = 0
 ## takeoff: the base look is the bare one (hair and face) and no pet.
@@ -583,6 +584,9 @@ func _ready() -> void:
 	var beauty: CashShopBeautyPreview = get_node_or_null(^"BeautyPreview") as CashShopBeautyPreview
 	if beauty != null:
 		beauty.style_tried.connect(_try_style)
+	var crate_list: CashShopCrateList = get_node_or_null(^"SpecialPreview/CrateList") as CashShopCrateList
+	if crate_list != null:
+		crate_list.item_tried.connect(try_on.bind(0, true))
 	refresh()
 
 
@@ -918,20 +922,21 @@ func get_preview_look() -> Array:
 
 ## Tries item [param item_id] (commodity [param sn], 0 for an owned item) on, or takes it off when it's on: a
 ## package tries each of its items; a pet replaces the shown pet; a wrong gender is refused (SP 6005).
-func try_on(item_id: int, sn: int) -> void:
+## Crate rewards are preview-only: they change the look without entering the purchase row.
+func try_on(item_id: int, sn: int, preview_only: bool = false) -> void:
 	if item_id == 0:
 		return
-	if catalog != null and catalog.is_package(item_id):
+	if not preview_only and catalog != null and catalog.is_package(item_id):
 		for package_sn: Variant in catalog.packages.get(item_id, []):
 			var commodity: Dictionary = catalog.commodities.get(int(package_sn), { })
 			_try_one(int(commodity.get("ItemId", 0)), int(package_sn))
 	else:
-		_try_one(item_id, sn)
+		_try_one(item_id, sn, preview_only)
 	_show_preview()
 	_show_try_row()
 
 
-func _try_one(item_id: int, sn: int) -> void:
+func _try_one(item_id: int, sn: int, preview_only: bool = false) -> void:
 	for index: int in tried.size():
 		if int(tried[index]["item_id"]) == item_id:
 			tried.remove_at(index)
@@ -967,9 +972,13 @@ func _try_one(item_id: int, sn: int) -> void:
 					)
 				),
 		)
-	tried.append({ "item_id": item_id, "sn": sn })
-	@warning_ignore("integer_division")
-	try_page = maxi((tried.size() - 1) / TRY_PER_PAGE, 0)
+	var record: Dictionary = { "item_id": item_id, "sn": 0 if preview_only else sn }
+	if preview_only:
+		record["preview_only"] = true
+	tried.append(record)
+	if not preview_only:
+		@warning_ignore("integer_division")
+		try_page = maxi((_try_row_entries().size() - 1) / TRY_PER_PAGE, 0)
 
 
 ## The body parts [param item_id] replaces: its own, an overall's top and bottom (and theirs the overall), a
@@ -988,22 +997,31 @@ func _get_clashes(item_id: int) -> Array[String]:
 	return clashes
 
 
+## Tried items shown in the row, excluding crate rewards (owned items remain visible).
+func _try_row_entries() -> Array[Dictionary]:
+	return tried.filter(
+		func(entry: Dictionary) -> bool:
+			return not bool(entry.get("preview_only", false)),
+	)
+
+
 ## The try-on row's icons (6 a page) and its prev / next.
 func _show_try_row() -> void:
 	var preview: Control = get_node_or_null(^"preview")
 	if preview == null:
 		return
+	var entries: Array[Dictionary] = _try_row_entries()
 	@warning_ignore("integer_division")
-	var pages: int = maxi((tried.size() + TRY_PER_PAGE - 1) / TRY_PER_PAGE, 1)
+	var pages: int = maxi((entries.size() + TRY_PER_PAGE - 1) / TRY_PER_PAGE, 1)
 	try_page = clampi(try_page, 0, pages - 1)
 	for index: int in TRY_PER_PAGE:
 		var slot: ItemSlot = preview.get_node("TryRow/Slot%d" % index)
 		var at: int = try_page * TRY_PER_PAGE + index
-		slot.item_id = int(tried[at]["item_id"]) if at < tried.size() else 0
+		slot.item_id = int(entries[at]["item_id"]) if at < entries.size() else 0
 		slot.show_count = false
 	(preview.get_node(^"button_prev") as TextureButton).disabled = try_page == 0
 	(preview.get_node(^"button_next") as TextureButton).disabled = try_page >= pages - 1
-	(preview.get_node(^"button_buyall") as TextureButton).disabled = not tried.any(
+	(preview.get_node(^"button_buyall") as TextureButton).disabled = not entries.any(
 		func(entry: Dictionary) -> bool:
 			return int(entry["sn"]) != 0,
 	)
@@ -1021,10 +1039,13 @@ func _connect_preview() -> void:
 			var click := event as InputEventMouseButton
 			if click == null or not click.pressed or not click.double_click or click.button_index != MOUSE_BUTTON_LEFT:
 				return
+			if click.position.x < 0.0 or click.position.x >= TRY_STEP * TRY_PER_PAGE:
+				return
 			var index: int = try_page * TRY_PER_PAGE + int(click.position.x / TRY_STEP)
-			if index >= 0 and index < tried.size() and click.position.x < TRY_STEP * TRY_PER_PAGE:
-				var removed: Dictionary = tried[index]
-				tried.remove_at(index)
+			var entries: Array[Dictionary] = _try_row_entries()
+			if index >= 0 and index < entries.size():
+				var removed: Dictionary = entries[index]
+				tried.erase(removed)
 				if preview_pet == int(removed["item_id"]):
 					preview_pet = -1
 				_show_preview()
@@ -1325,7 +1346,7 @@ func _show_zoom(preview: Control) -> void:
 ## buyall: the tried commodities; more than 5 → SP 6007 and the first 5; one → its Buy, more → the check-out.
 func _buy_tried() -> void:
 	var sns: Array[int] = []
-	for entry: Dictionary in tried:
+	for entry: Dictionary in _try_row_entries():
 		if int(entry["sn"]) != 0 and not sns.has(int(entry["sn"])):
 			sns.append(int(entry["sn"]))
 	if sns.is_empty():

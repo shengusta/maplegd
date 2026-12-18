@@ -9,6 +9,9 @@
 class_name CashShopCrateList
 extends Control
 
+## A double-click tries a reward on without offering it for purchase.
+signal item_tried(item_id: int)
+
 const ROOT: String = "SpecialPreview/"
 const COLUMNS: int = 5
 const ROWS: int = 3
@@ -160,9 +163,14 @@ func _gui_input(event: InputEvent) -> void:
 		_hovered = _index_at(motion.position)
 		_update_tip()
 	var click := event as InputEventMouseButton
-	if click == null or not click.pressed or _scroll == null:
+	if click == null or not click.pressed:
 		return
-	if click.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+	if click.button_index == MOUSE_BUTTON_LEFT and click.double_click:
+		var index: int = _index_at(click.position)
+		if index >= 0 and index < items.size() and items[index] != 0:
+			item_tried.emit(items[index])
+			accept_event()
+	elif _scroll != null and click.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var step: int = -1 if click.button_index == MOUSE_BUTTON_WHEEL_UP else 1
 		_scroll.set_range(_scroll.total, ROWS, first_row + step)
 		first_row = _scroll.first

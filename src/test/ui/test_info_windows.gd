@@ -124,6 +124,135 @@ func test_crafting_journal_per_profession() -> void:
 	assert_eq(window.profession, Crafting.PROFESSION_NAMES.size() - 1, "and back round the other way")
 
 
+## Crate double-clicks change the look, never the row or purchase requests.
+func test_cash_shop_crate_preview() -> void:
+	var stage: CashShopStage = CashShopStage.create()
+	stage.get_stats = func() -> CharacterStats:
+		return _character["stats"]
+	stage.get_inventory = func() -> Dictionary:
+		return _character["inventory"]
+	stage.get_look = func() -> Array:
+		return AvatarLook.get_base_parts({ })
+	await UiFixtures.show(self, stage)
+	stage.set_locker([])
+	stage.select_tab(CashShopStage.CRATE_SUB.x, CashShopStage.CRATE_SUB.y)
+	var list: CashShopCrateList = stage.get_node(^"SpecialPreview/CrateList")
+	var preview: Control = stage.get_node(^"preview")
+	var row: Control = preview.get_node(^"TryRow")
+	var buy_all: TextureButton = preview.get_node(^"button_buyall")
+	var slot: ItemSlot = row.get_node(^"Slot0")
+	var next_slot: ItemSlot = row.get_node(^"Slot1")
+	var hat: int = 1007140 # Cute Mouse Ears.
+	var other_hat: int = 1007111 # Race Ace Cap.
+	var cape: int = 1107007 # Michael Wings.
+	var glasses: int = 1027029 # Frameless Glasses.
+	# A deterministic pool long enough to scroll one row.
+	var pool: Array[int] = []
+	pool.resize(CashShopCrateList.COLUMNS * CashShopCrateList.ROWS + 1)
+	pool.fill(hat)
+	pool[CashShopCrateList.COLUMNS] = other_hat
+	list.set_items(pool)
+	await wait_process_frames(1)
+	watch_signals(stage)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = (list.get_node(^"Slot0") as Control).get_global_rect().position + Vector2(5, 5)
+	_push_crate_mouse(list, click)
+	assert_true(stage.tried.is_empty(), "a single click does not try a reward")
+	click.double_click = true
+	_push_crate_mouse(list, click)
+	assert_true(stage.get_preview_look().has(["Cap", hat]), "the crate hat is on the preview")
+	assert_eq(slot.item_id, 0, "the crate reward is absent from the row")
+	assert_true(buy_all.disabled)
+	buy_all.pressed.emit()
+	assert_signal_not_emitted(stage, "buy_requested")
+	assert_signal_not_emitted(stage, "cart_buy_requested")
+	# The visible row indices are independent of hidden tries.
+	stage.try_on(cape, 123456)
+	stage.try_on(glasses, 0)
+	assert_eq(slot.item_id, cape)
+	assert_eq(next_slot.item_id, glasses, "owned items still appear in the row")
+	assert_false(buy_all.disabled)
+	buy_all.pressed.emit()
+	assert_signal_emitted_with_parameters(stage, "buy_requested", [123456])
+	assert_signal_not_emitted(stage, "cart_buy_requested")
+	stage.try_on(1077000, 123458) # Black Dress Shoes.
+	buy_all.pressed.emit()
+	assert_signal_emitted_with_parameters(stage, "cart_buy_requested", [[123456, 123458]])
+	stage.try_on(1077000, 123458)
+	var remove := InputEventMouseButton.new()
+	remove.button_index = MOUSE_BUTTON_LEFT
+	remove.pressed = true
+	remove.double_click = true
+	remove.position = Vector2(5, 5)
+	row.gui_input.emit(remove)
+	assert_false(stage.get_preview_look().has(["Cape", cape]))
+	assert_true(stage.get_preview_look().has(["Cap", hat]), "removing a row item keeps the crate hat")
+	assert_eq(slot.item_id, glasses)
+	assert_true(buy_all.disabled)
+	# Scroll before clicking the first slot again: it now contains a different hat.
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.position = click.position
+	_push_crate_mouse(list, wheel)
+	assert_eq(list.first_row, 1)
+	_push_crate_mouse(list, click)
+	assert_true(stage.get_preview_look().has(["Cap", other_hat]))
+	assert_false(stage.get_preview_look().has(["Cap", hat]))
+	assert_eq(slot.item_id, glasses)
+	_push_crate_mouse(list, click)
+	assert_false(stage.get_preview_look().has(["Cap", other_hat]), "double-click again removes the reward")
+	var first_at: Vector2 = click.position
+	click.position = (list.get_node(^"Slot14") as Control).get_global_rect().position + Vector2(5, 5)
+	_push_crate_mouse(list, click)
+	assert_eq(stage.tried.size(), 1, "an empty cell is ignored")
+	click.position = first_at
+	# A crate reward replaces a conflicting normal commodity as well.
+	stage.try_on(hat, 123457)
+	assert_true(stage.get_preview_look().has(["Cap", hat]))
+	_push_crate_mouse(list, click)
+	assert_false(stage.get_preview_look().has(["Cap", hat]), "the crate hat replaces a normal hat")
+	assert_true(stage.get_preview_look().has(["Cap", other_hat]))
+	assert_true(buy_all.disabled, "the replaced commodity cannot be bought")
+	# The same item toggles off regardless of its source; a new try uses that source.
+	stage.try_on(other_hat, 123460)
+	assert_false(stage.get_preview_look().has(["Cap", other_hat]))
+	stage.try_on(other_hat, 123460)
+	assert_false(buy_all.disabled)
+	_push_crate_mouse(list, click)
+	_push_crate_mouse(list, click)
+	assert_true(stage.get_preview_look().has(["Cap", other_hat]))
+	assert_true(buy_all.disabled, "trying the separately sold reward via its crate never buys it")
+	(preview.get_node(^"button_default") as BaseButton).pressed.emit()
+	assert_true(stage.tried.is_empty(), "Revert clears both kinds of tries")
+	assert_eq(slot.item_id, 0)
+	_push_crate_mouse(list, click)
+	# Six visible entries still fit on one page, regardless of the hidden hat.
+	var ordinary: Array[int] = [cape, glasses, 1047060, 1067030, 1077000, 1087019]
+	for item_id: int in ordinary:
+		stage.try_on(item_id, item_id)
+	assert_eq(stage.try_page, 0)
+	assert_true((preview.get_node(^"button_next") as TextureButton).disabled)
+	stage.try_on(1302000, 123459)
+	assert_eq(stage.try_page, 1)
+	assert_eq(slot.item_id, 1302000)
+	row.gui_input.emit(remove)
+	assert_eq(stage.try_page, 0, "removing the last item on page two returns to page one")
+	assert_eq(slot.item_id, cape)
+	assert_true(stage.get_preview_look().has(["Cap", other_hat]))
+	(preview.get_node(^"button_takeoff") as BaseButton).pressed.emit()
+	assert_true(stage.tried.is_empty(), "Remove All clears crate previews too")
+	assert_false(stage.get_preview_look().has(["Cap", other_hat]))
+
+
+## Send a complete mouse-button event through the actual viewport.
+func _push_crate_mouse(control: Control, event: InputEventMouseButton) -> void:
+	event.global_position = event.position
+	_push_notch(control, event)
+
+
 func test_cash_shop_stage() -> void:
 	var stage: CashShopStage = CashShopStage.create()
 	assert_not_null(stage, "the Cash Shop scene exists")
