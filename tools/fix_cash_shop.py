@@ -64,7 +64,10 @@ def patch_ui(text):
     return text
 
 
-def split_gear(text):
+ACCESSORY_NAMES = {101: 'Face', 102: 'Eye', 103: 'Earrings', 111: 'Rings'}
+
+
+def split_group(text, group_name, names):
     # Match the format produced by the converter and expand_cash_shop.py.
     m = re.search(r'(?ms)^(categories = Array\[Dictionary\]\()(\[.*?\])(\)\s*\ncommodities = )(\{.*?\})(\s*\npackages = )', text)
     if not m:
@@ -75,22 +78,21 @@ def split_gear(text):
     if len(fashion) != 1:
         raise ValueError('Expected exactly one Fashion category.')
     subs = fashion[0]['subs']
-    gear = [s for s in subs if s['name'] == 'Gear']
-    names = {108: 'Gloves', 109: 'Shields', 110: 'Capes'}
-    if not gear:
-        print('Gear tab absent; no catalog changes needed.')
+    source = [s for s in subs if s['name'] == group_name]
+    if not source:
+        print(f'{group_name} tab absent; no catalog changes needed.')
         return text
-    if len(gear) != 1 or gear[0].get('scope'):
-        raise ValueError('Unexpected Gear tab layout; refusing to change catalog.')
-    gear = gear[0]
+    if len(source) != 1 or source[0].get('scope'):
+        raise ValueError(f'Unexpected {group_name} tab layout; refusing to change catalog.')
+    source = source[0]
     existing = {s['name']: s for s in subs if s['name'] in names.values()}
     if len(existing) != sum(s['name'] in names.values() for s in subs):
         raise ValueError('Duplicate target tab names.')
     groups = {name: [] for name in names.values()}
-    for sn in gear.get('sns', []):
+    for sn in source.get('sns', []):
         item = goods.get(str(sn))
-        if item is None or item['ItemId'] // 10000 not in names:
-            raise ValueError(f'Unexpected Gear commodity {sn}; no changes made.')
+        if item is None or item.get('SN') != sn or item['ItemId'] // 10000 not in names:
+            raise ValueError(f'Unexpected {group_name} commodity {sn}; no changes made.')
         groups[names[item['ItemId'] // 10000]].append(sn)
     replacements = []
     for name, sns in groups.items():
@@ -101,11 +103,23 @@ def split_gear(text):
             sub = {'name': name, 'sns': list(dict.fromkeys(sns)), 'scope': []}
             replacements.append(sub)
         print(f'{name}: {len(sub["sns"])} explicit listings')
-    index = subs.index(gear)
+    index = subs.index(source)
     subs[index:index+1] = replacements
     # Only replace categories: commodities and packages remain byte-for-byte identical.
     result = text[:m.start(2)] + json.dumps(cats, ensure_ascii=False, indent=2) + text[m.end(2):]
     return result
+
+
+def split_gear(text):
+    return split_group(text, 'Gear', {108: 'Gloves', 109: 'Shields', 110: 'Capes'})
+
+
+def split_accessories(text):
+    return split_group(text, 'Accessories', ACCESSORY_NAMES)
+
+
+def split_catalog(text):
+    return split_accessories(split_gear(text))
 
 
 def write_atomic(path, content):
@@ -124,11 +138,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--root', type=Path, default=Path.cwd())
     p.add_argument('--apply', action='store_true')
+    p.add_argument('--catalog-only', action='store_true', help='Skip the GDScript pager patch')
     args = p.parse_args()
     ui = args.root / 'src/ui/cash_shop_stage.gd'
     catalog = args.root / 'src/assets_cw/etc/cash_shop.tres'
     changes = []
-    for path, operation in [(ui, patch_ui), (catalog, split_gear)]:
+    operations = [(catalog, split_catalog)]
+    if not args.catalog_only:
+        operations.insert(0, (ui, patch_ui))
+    for path, operation in operations:
         original = path.read_text(encoding='utf-8-sig')
         updated = operation(original)
         print(f'{path.name}: {"would change" if updated != original else "unchanged"}')

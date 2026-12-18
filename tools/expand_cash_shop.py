@@ -10,12 +10,18 @@ import re
 import shutil
 import tempfile
 
+if __package__:
+    from .fix_cash_shop import ACCESSORY_NAMES, split_accessories
+else:
+    from fix_cash_shop import ACCESSORY_NAMES, split_accessories
+
 BASE_GROUPS = [
     ('Hats', {100}, 1000), ('Outfits', {105}, 1100),
     ('Tops', {104}, 1000), ('Bottoms', {106}, 800), ('Shoes', {107}, 800),
 ]
-EXTRA_GROUPS = [('Accessories', {101, 102, 103, 111}, 1000),
-                ('Gear', {108, 109, 110}, 1000), ('Weapons', {170}, 1500)]
+EXTRA_GROUPS = [(name, {family}, 1000) for family, name in ACCESSORY_NAMES.items()] + [
+    ('Gear', {108, 109, 110}, 1000), ('Weapons', {170}, 1500),
+]
 
 
 def parse_catalog(text):
@@ -45,7 +51,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--root', type=Path, default=Path.cwd(), help='Maple.GD repository directory')
     p.add_argument('--limit-per-tab', type=int, default=12, help='Maximum generated listings per group; 0 means unlimited')
-    p.add_argument('--extra-tabs', action='store_true', help='Add Accessories, Gear and Weapons subtabs')
+    p.add_argument('--extra-tabs', action='store_true', help='Add Face, Eye, Earrings, Rings, Gear and Weapons subtabs')
     p.add_argument('--apply', action='store_true', help='Back up and replace catalog; otherwise read-only')
     args = p.parse_args()
     if args.limit_per_tab < 0:
@@ -53,6 +59,8 @@ def main():
     assets = args.root / 'src' / 'assets_cw'
     path = assets / 'etc' / 'cash_shop.tres'
     text = path.read_text(encoding='utf-8-sig')
+    if args.extra_tabs:
+        text = split_accessories(text)
     m, cats, goods = parse_catalog(text)
     fashion = next(c for c in cats if c['name'] == 'Fashion')
     subs = {s['name']: s for s in fashion['subs']}
