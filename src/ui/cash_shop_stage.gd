@@ -833,7 +833,7 @@ func _show_preview() -> void:
 		)
 		var tag: NameTag = preview.get_node(^"View/NameTag")
 		tag.lines = NameTag.character_lines(stats.character_name)
-		tag.style = int(get_tag_style.call())
+		tag.style = _preview_ring_style("nameTag", int(get_tag_style.call()))
 	var avatar: Avatar = preview.get_node(^"View/Avatar")
 	var look: Array = get_preview_look()
 	var pet_id: int = get_pet.call() if preview_pet < 0 else preview_pet
@@ -875,6 +875,35 @@ func _show_preview() -> void:
 	_show_zoom(preview)
 
 
+## The tried ring's style takes precedence over the worn style, independently for labels and balloons.
+func _preview_ring_style(key: String, worn_style: int) -> int:
+	var style: int = 0 if bare else worn_style
+	for entry: Dictionary in tried:
+		var item_id: int = int(entry["item_id"])
+		if EquipSlots.get_slot(item_id) != EquipSlots.RING:
+			continue
+		var item: ItemData = Assets.item(item_id)
+		if item != null and item.info.has(key):
+			style = int(item.info[key])
+	return style
+
+
+## A ring with exactly one of the two styles can be tried alongside a ring of the other kind.
+static func _ring_style_key(item_id: int) -> String:
+	if EquipSlots.get_slot(item_id) != EquipSlots.RING:
+		return ""
+	var item: ItemData = Assets.item(item_id)
+	if item == null or item.info.has("nameTag") == item.info.has("chatBalloon"):
+		return ""
+	return "nameTag" if item.info.has("nameTag") else "chatBalloon"
+
+
+static func _rings_can_coexist(first_id: int, second_id: int) -> bool:
+	var first: String = _ring_style_key(first_id)
+	var second: String = _ring_style_key(second_id)
+	return not first.is_empty() and not second.is_empty() and first != second
+
+
 ## The preview's look: yours (or only the body, hair and face after takeoff) with the tried items on.
 func get_preview_look() -> Array:
 	var look: Array = (get_look.call() as Array).duplicate(true)
@@ -904,7 +933,11 @@ func get_preview_look() -> Array:
 		var skin: bool = CashWeaponSkin.is_skin(item_id)
 		look = look.filter(
 			func(worn: Array) -> bool:
-				return not str(worn[0]) in cleared or (skin and not CashWeaponSkin.is_skin(int(worn[1]))),
+				return (
+					not str(worn[0]) in cleared
+					or (skin and not CashWeaponSkin.is_skin(int(worn[1])))
+					or _rings_can_coexist(item_id, int(worn[1]))
+				),
 		)
 		look.append([category, item_id])
 	for category: Variant in tried_styles:
@@ -959,6 +992,8 @@ func _try_one(item_id: int, sn: int) -> void:
 		tried = tried.filter(
 			func(entry: Dictionary) -> bool:
 				var other: int = int(entry["item_id"])
+				if _rings_can_coexist(item_id, other):
+					return true
 				return not (
 					EquipSlots.get_category(other) in clashes
 					or (
@@ -1288,7 +1323,8 @@ func _send_chat() -> void:
 	if line.is_empty():
 		return
 	var avatar: Avatar = get_node(^"preview/View/Avatar")
-	_say(avatar, line, str(get_balloon_style.call()), -avatar.get_height())
+	var style: int = _preview_ring_style("chatBalloon", int(get_balloon_style.call()))
+	_say(avatar, line, str(style), -avatar.get_height())
 
 
 ## The picked background (layer:preview_backN) and the picker (layer:preview_back with its buttons).
