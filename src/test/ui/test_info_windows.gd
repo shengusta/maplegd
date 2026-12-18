@@ -203,6 +203,52 @@ func test_cash_shop_ring_preview() -> void:
 	assert_eq(tag.style, 1)
 
 
+## Preview chat replaces a live balloon and can speak again after it expires.
+func test_cash_shop_preview_chat_lifetime() -> void:
+	var stage: CashShopStage = CashShopStage.create()
+	stage.get_stats = func() -> CharacterStats:
+		return _character["stats"]
+	stage.get_inventory = func() -> Dictionary:
+		return _character["inventory"]
+	await UiFixtures.show(self, stage)
+	stage.set_locker([])
+
+	var avatar: Avatar = stage.get_node(^"preview/View/Avatar")
+	var box: LineEdit = stage.get_node(^"preview/ChatInput")
+
+	box.text = "First message"
+	box.text_submitted.emit(box.text)
+	var first: Variant = avatar.get_meta(&"balloon", false)
+	assert_true(is_instance_valid(first), "the first balloon appears")
+	if not is_instance_valid(first):
+		return
+	var first_id: int = first.get_instance_id()
+
+	box.text = "Second message"
+	box.text_submitted.emit(box.text)
+	var second: Variant = avatar.get_meta(&"balloon", false)
+	assert_true(is_instance_valid(second), "the second balloon appears")
+	if not is_instance_valid(second):
+		return
+	var second_id: int = second.get_instance_id()
+	assert_ne(second_id, first_id, "a new balloon replaces the first")
+	assert_true(first.is_queued_for_deletion(), "the old balloon is removed")
+	await wait_process_frames(2)
+	assert_false(is_instance_id_valid(first_id), "the first balloon is freed")
+
+	# Advance the balloon through its normal expiry path.
+	second._process(CashShopStage.BALLOON_MS / 1000.0)
+	await wait_process_frames(2)
+	assert_false(is_instance_id_valid(second_id), "the second balloon expires")
+
+	box.text = "Third message"
+	box.text_submitted.emit(box.text)
+	var third: Variant = avatar.get_meta(&"balloon", false)
+	assert_true(is_instance_valid(third), "chat works after the previous balloon expires")
+	if is_instance_valid(third):
+		assert_ne(third.get_instance_id(), second_id, "a fresh balloon appears")
+
+
 ## The item list's rows show their item's tooltip on hover: the row under a point gives its entry, and the tooltip
 ## shows the equip's own stats.
 func test_character_item_list_rows_give_their_items() -> void:

@@ -1135,7 +1135,7 @@ func _say(speaker: Node2D, text: String, style: String, height: float) -> void:
 	if not Assets.has_chat_balloon(style) or text.is_empty():
 		return
 	var old: Variant = speaker.get_meta(&"balloon") if speaker.has_meta(&"balloon") else null
-	if old is Node and is_instance_valid(old):
+	if is_instance_valid(old) and old is Node:
 		(old as Node).queue_free()
 	var balloon: ChatBalloon = ChatBalloon.show_over(
 		get_node(^"preview/View"),
