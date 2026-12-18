@@ -142,6 +142,67 @@ func test_cash_shop_stage() -> void:
 	_pin("cash_shop_tab_1", stage)
 
 
+## Trying a Label Ring and a Chat Ring changes the preview, not the character's worn styles.
+func test_cash_shop_ring_preview() -> void:
+	var stage: CashShopStage = CashShopStage.create()
+	stage.get_stats = func() -> CharacterStats:
+		return _character["stats"]
+	stage.get_inventory = func() -> Dictionary:
+		return _character["inventory"]
+	stage.get_look = func() -> Array:
+		return AvatarLook.get_base_parts({ })
+	stage.get_tag_style = func() -> int:
+		return 1
+	stage.get_balloon_style = func() -> int:
+		return 1
+	await UiFixtures.show(self, stage)
+	stage.set_locker([])
+	var preview: Control = stage.get_node(^"preview")
+	var tag: NameTag = preview.get_node(^"View/NameTag")
+	var avatar: Avatar = preview.get_node(^"View/Avatar")
+	var box: LineEdit = preview.get_node(^"ChatInput")
+	assert_eq(tag.style, 1, "worn label before try-on")
+	stage.try_on(1112161, 0) # Snowy Christmas Label Ring: nameTag 19.
+	assert_eq(tag.style, 19)
+	stage.try_on(1112215, 0) # Kitty Chat Ring: chatBalloon 18.
+	assert_eq(stage.tried.size(), 2, "label and chat rings coexist")
+	assert_eq(tag.style, 19, "chat ring keeps the tried label")
+	assert_true(stage.get_preview_look().has(["Ring", 1112161]))
+	assert_true(stage.get_preview_look().has(["Ring", 1112215]))
+	box.text = "hello"
+	box.text_submitted.emit(box.text)
+	assert_true(avatar.has_meta(&"balloon"), "a preview balloon is created")
+	if avatar.has_meta(&"balloon"):
+		var balloon: ChatBalloon = avatar.get_meta(&"balloon") as ChatBalloon
+		assert_not_null(balloon)
+		if balloon != null:
+			var sprite: Sprite2D = balloon.get_child(0)
+			var expected: Dictionary = ChatBalloon.compose(Assets.chat_balloon("18"), "hello")
+			var image: Image = expected.get("image")
+			assert_not_null(image)
+			if image != null:
+				assert_true(sprite.texture.get_image().get_data() == image.get_data(), "Kitty balloon pixels")
+	# This ring is only used to check replacement; its style 30 art is not needed here.
+	stage.try_on(1112277, 0)
+	assert_eq(stage.tried.size(), 2, "another chat ring replaces only the earlier chat ring")
+	assert_eq(stage._preview_ring_style("chatBalloon", 1), 30)
+	assert_eq(tag.style, 19)
+	stage.try_on(1112277, 0)
+	assert_eq(stage.tried.size(), 1, "toggle removes just the chat ring")
+	assert_eq(stage._preview_ring_style("chatBalloon", 1), 1)
+	assert_eq(tag.style, 19)
+	(preview.get_node(^"button_default") as BaseButton).pressed.emit()
+	assert_eq(tag.style, 1, "Revert restores the worn label")
+	assert_true(stage.tried.is_empty())
+	(preview.get_node(^"button_takeoff") as BaseButton).pressed.emit()
+	assert_eq(tag.style, 0, "Remove All clears the worn label")
+	assert_eq(stage._preview_ring_style("chatBalloon", 18), 0, "Remove All clears the worn balloon")
+	stage.try_on(1112161, 0)
+	assert_eq(tag.style, 19, "a ring can be tried over the bare look")
+	(preview.get_node(^"button_default") as BaseButton).pressed.emit()
+	assert_eq(tag.style, 1)
+
+
 ## The item list's rows show their item's tooltip on hover: the row under a point gives its entry, and the tooltip
 ## shows the equip's own stats.
 func test_character_item_list_rows_give_their_items() -> void:
