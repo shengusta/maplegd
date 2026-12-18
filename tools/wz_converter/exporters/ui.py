@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 
 from ..godot.tres import Color, Rect2i, TresDocument
-from ..wz import NodeKind
+from ..wz import NodeKind, WzFileSystem
 from .common import ExportContext, sprite_resource
 
 BALLOON_STYLE_SCRIPT = "res://ui/data/chat_balloon_style_data.gd"
@@ -26,6 +26,20 @@ ATLAS_WIDTH = 512
 def _argb(value: int) -> tuple[int, int, int, int]:
     value &= 0xFFFFFFFF
     return (value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF, value >> 24
+
+
+def chat_balloon_styles(wz: WzFileSystem) -> tuple[str, ...]:
+    """Returns the special and numeric character chat balloon styles."""
+    if not wz.has_image(CHAT_BALLOON_IMAGE):
+        return ()
+
+    root = wz.image(CHAT_BALLOON_IMAGE)
+    numeric_styles = sorted(
+        (name for name in root.children
+         if name.isascii() and name.isdecimal()),
+        key=int,
+    )
+    return ("npc", "dead", "pet/0") + tuple(numeric_styles)
 
 
 def export_chat_balloon(context: ExportContext, style: str, font_quality: str) -> str | None:
