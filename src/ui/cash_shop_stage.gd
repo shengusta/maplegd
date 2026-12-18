@@ -1591,10 +1591,11 @@ func _show_subs(_layout: UiLayoutData, context: Control) -> void:
 		x += _add_text(holder, str(subs[index]["name"]), x, index == sub)
 
 
-## The pager "1 | 2", the current page bold.
+## The bounded pager, with first/previous/next/last controls and the current page bold.
 func _show_pager(layout: UiLayoutData, context: Control) -> void:
 	var holder: Control = context.get_node(^"Pager")
 	for child: Node in holder.get_children():
+		holder.remove_child(child)
 		child.queue_free()
 	# No results: no page number at all (live 18-56-11; audit CASH-11).
 	if get_entries().is_empty():
@@ -1606,6 +1607,9 @@ func _show_pager(layout: UiLayoutData, context: Control) -> void:
 	var first: int = clampi(page - 3, 0, maxi(pages - 7, 0))
 	var last: int = mini(first + 6, pages - 1)
 	var labels: Array[String] = []
+	if pages > 1:
+		labels.append("<<")
+		labels.append("<")
 	if first > 0:
 		labels.append("1")
 		if first > 1:
@@ -1616,11 +1620,19 @@ func _show_pager(layout: UiLayoutData, context: Control) -> void:
 		if last < pages - 2:
 			labels.append("...")
 		labels.append(str(pages))
+	if pages > 1:
+		labels.append(">")
+		labels.append(">>")
 	for index: int in labels.size():
 		if index > 0:
 			parts.append(_make_line(PAGE_SEPARATOR, false, Color.WHITE, PAGER_SIZE))
 		var label: String = labels[index]
-		parts.append(_make_line(label, label == str(page + 1), Color.WHITE, PAGER_SIZE))
+		var disabled: bool = (
+			(page == 0 and label in ["<<", "<"])
+			or (page == pages - 1 and label in [">", ">>"])
+		)
+		var color: Color = Color(1.0, 1.0, 1.0, 0.4) if disabled else Color.WHITE
+		parts.append(_make_line(label, label == str(page + 1), color, PAGER_SIZE))
 	var total: float = 0.0
 	for part: UiText in parts:
 		total += _width(part.font, part.text, PAGER_SIZE)
@@ -1711,16 +1723,38 @@ func _gui_input(event: InputEvent) -> void:
 			select_tab(tab, index)
 			return
 		index += 1
-	# A page number.
+	# A page number or navigation control.
 	var pager: Control = context.get_node(^"Pager")
 	for child: Node in pager.get_children():
 		var part: UiText = child
-		if not part.text.is_valid_int():
+		var arrow: bool = part.text in ["<<", "<", ">", ">>"]
+		if not arrow and not part.text.is_valid_int():
 			continue
-		if Rect2(pager.position + part.position, part.size).has_point(at):
-			page = clampi(int(part.text) - 1, 0, get_page_count() - 1)
+		var hit := Rect2(pager.position + part.position, part.size)
+		if arrow:
+			# Borrow a little of the adjacent separator space for touch/trackpad clicks.
+			hit = hit.grow_individual(3.0, 0.0, 3.0, 0.0)
+		if not hit.has_point(at):
+			continue
+		var final_page: int = get_page_count() - 1
+		var target: int = page
+		match part.text:
+			"<<":
+				target = 0
+			"<":
+				target = page - 1
+			">":
+				target = page + 1
+			">>":
+				target = final_page
+			_:
+				target = int(part.text) - 1
+		target = clampi(target, 0, final_page)
+		if target != page:
+			page = target
 			refresh()
-			return
+		accept_event()
+		return
 
 
 ## A click at [param at] on the Item Inventory's Cash / Deco tabs: it opens that tab, with the tab sound for a
