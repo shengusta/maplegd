@@ -45,6 +45,8 @@ var balloon: Node
 var _body: Node2D
 var _sprite := SpriteAnimationPlayer.new()
 var _equip_sprite := SpriteAnimationPlayer.new()
+## The shown action's equip layer, drawn on the body's frame ([method _follow_equip]).
+var _equip_animation: SpriteAnimationData
 var _action: StringName = &""
 ## The reaction playing once (empty: the movement picks the action).
 var _once: StringName = &""
@@ -73,6 +75,8 @@ func setup(new_pet_id: int, new_name: String, new_equip_id: int, new_movement: M
 	_body.add_child(_sprite)
 	_body.add_child(_equip_sprite)
 	_sprite.finished.connect(_on_once_finished)
+	# The equip never runs its own clock: it is drawn frame by frame beside the body ([method _follow_equip]).
+	_equip_sprite.autoplay = false
 	name_tag = NameTag.new()
 	# A pet with info "nameTag" uses UI/NameTag.img/pet/<n> (live: only 5000008-5000010); the rest the plain box.
 	if data != null and data.info.has("nameTag"):
@@ -145,6 +149,7 @@ func tick(elapsed_ms: int) -> void:
 			action = DEFAULT_ACTION
 		if action != _action:
 			_show(action)
+	_follow_equip()
 	_sync_after_tick()
 
 
@@ -172,12 +177,24 @@ func _show(action: StringName, looping: bool = true) -> void:
 	_show_equip()
 
 
+## Takes the equip layer of the shown action ([method _follow_equip] draws it).
 func _show_equip() -> void:
 	var equip: PetEquipData = Assets.pet_equip(equip_id) if equip_id != 0 else null
 	var actions: Dictionary = equip.pets.get(pet_id, { }) if equip != null else { }
-	_equip_sprite.visible = actions.has(_action)
-	_equip_sprite.looping = _sprite.looping
-	_equip_sprite.animation = actions.get(_action) if actions.has(_action) else null
+	_equip_animation = actions.get(_action)
+	_follow_equip()
+
+
+## Draws the equip on the body's own frame (pets.md 0a). The equip is no animation of its own: the client
+## copies each body frame's delay into the equip frame beside it, and the data is built for that - not one
+## converted equip frame carries a delay, so left to play alone they all fall to the 180 ms default and drift
+## away from a body frame that lasts anything else. Every equip in the data has a frame for every frame of the
+## body it is worn by (all 1,881 equip-action pairs), so the index is in range; the guard only keeps it so.
+func _follow_equip() -> void:
+	var index: int = _sprite.frame_index
+	_equip_sprite.visible = _equip_animation != null and index < _equip_animation.frames.size()
+	if _equip_sprite.visible:
+		_equip_sprite.show_frame(_equip_animation, index)
 
 
 func _on_once_finished() -> void:
