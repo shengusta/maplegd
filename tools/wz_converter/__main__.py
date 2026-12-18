@@ -32,7 +32,7 @@ from .exporters.login import (LOGIN_STAGE_ID, LOGIN_STAGE_IMAGE, LOGIN_STAGE_OUT
 from .exporters.physics import PHYSICS_IMAGE, export_physics
 from .exporters.quest import export_quests
 from .exporters.sound import export_sound, sound_names
-from .exporters.ui import export_chat_balloon
+from .exporters.ui import chat_balloon_styles, export_chat_balloon
 from .exporters.ui_layout import (export_area_codes, export_map_clock, export_map_helper, export_reactor,
                                   export_ui_layout, export_world_maps)
 from .exporters.fonts import export_ui_font
@@ -74,10 +74,6 @@ UI_FONTS = (("Arial", 9, False, None, ""), ("Arial", 10, False, None, ""), ("Ari
 # Whole Effect images converted alongside the basic effects (the tombstone a dead character gets, the summon
 # appear effects).
 EFFECT_IMAGES = ("Tomb", "Summon", "Quest")
-# The chat balloon styles converted with --maps.
-# Every character style (0-29, a Chat Ring picks one) as well, and the pets' default (pets.md; no live pet sets
-# info/chatBalloon).
-CHAT_BALLOON_STYLES = ("npc", "dead", "pet/0") + tuple(str(style) for style in range(30))
 
 
 def _parse_avatar(values: list[str]) -> list[tuple[str, int]]:
@@ -230,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
         _log(f"map clock -> {export_map_clock(context)}")
         _log(f"world maps -> {', '.join(export_world_maps(context))}")
         # NPCs speak in "npc"; players in their balloon id's style, "0" for a new character.
-        for style in CHAT_BALLOON_STYLES:
+        for style in chat_balloon_styles(context.wz):
             _log(f"chat balloon {style} -> {export_chat_balloon(context, style, args.balloon_font_quality)}")
     for ui_name in args.ui:
         _log(f"ui {ui_name} -> {export_ui_layout(context, ui_name)}")
